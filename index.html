@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Расписание</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3c72">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Расписание">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    min-height: 100vh; padding: 16px; color: #fff;
+    padding-top: calc(16px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  .card { background: rgba(255,255,255,0.08); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.18); border-radius: 20px;
+    padding: 22px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=text] { flex: 1; min-width: 140px; background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25); color: #fff;
+    padding: 12px 14px; border-radius: 10px; font-size: 15px; }
+  input[type=text]::placeholder { color: rgba(255,255,255,0.5); }
+  button, .file-btn { background: #7ee8fa; color: #1e3c72; border: none;
+    padding: 12px 18px; border-radius: 10px; font-weight: 600; font-size: 15px;
+    cursor: pointer; }
+  button:active, .file-btn:active { transform: scale(0.97); }
+  .file-btn { display: inline-block; }
+  input[type=file] { display: none; }
+  .hint { font-size: 12px; opacity: .75; margin-top: 10px; line-height: 1.5; }
+  .log { font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.3);
+    border-radius: 10px; padding: 10px; margin-top: 10px; max-height: 220px;
+    overflow: auto; white-space: pre-wrap; display: none; }
+  .log.err { color: #ff9a9a; }
+  .hidden { display: none; }
+  .preview { max-width: 100%; max-height: 220px; border-radius: 12px; margin-top: 10px; display: none; }
+
+  .day-block { margin-bottom: 16px; }
+  .day-title { font-weight: 600; margin-bottom: 8px; font-size: 15px; }
+  .lesson-row { display: grid; grid-template-columns: 40px 1fr 84px 84px 36px;
+    gap: 6px; margin-bottom: 6px; align-items: center; }
+  .lesson-row input { width: 100%; padding: 8px 8px; font-size: 13px;
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px; color: #fff; }
+  .lesson-row input[type=number] { text-align: center; }
+  .del { background: rgba(255,80,80,0.3); color: #fff; border: none;
+    border-radius: 8px; padding: 7px 0; cursor: pointer; }
+  .add-btn { background: rgba(255,255,255,0.12); color: #fff;
+    border: 1px dashed rgba(255,255,255,0.35); padding: 9px 14px;
+    border-radius: 10px; font-size: 13px; cursor: pointer; }
+
+  .widget-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .clock { font-size: 15px; font-variant-numeric: tabular-nums;
+    background: rgba(255,255,255,0.12); padding: 6px 12px; border-radius: 10px; }
+  .days { display: flex; gap: 6px; margin-bottom: 16px; }
+  .day { flex: 1; text-align: center; padding: 10px 0; border-radius: 10px;
+    font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.07);
+    cursor: pointer; border: 1px solid transparent; user-select: none; }
+  .day.active { background: #7ee8fa; color: #1e3c72; }
+  .countdown-box { background: rgba(255,255,255,0.1); border-radius: 16px;
+    padding: 18px; text-align: center; margin-bottom: 16px;
+    border: 1px solid rgba(255,255,255,0.15); }
+  .countdown-label { font-size: 13px; opacity: .8; margin-bottom: 6px; }
+  .countdown-time { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #7ee8fa; letter-spacing: 1px; }
+  .countdown-sub { font-size: 13px; opacity: .75; margin-top: 6px; }
+  .schedule { list-style: none; }
+  .lesson { display: flex; align-items: center; gap: 12px; padding: 12px;
+    border-radius: 12px; margin-bottom: 6px; background: rgba(255,255,255,0.05); }
+  .lesson.active { background: rgba(126,232,250,0.18); border: 1px solid rgba(126,232,250,0.5); }
+  .lesson.past { opacity: .45; }
+  .num { width: 28px; height: 28px; display: flex; align-items: center;
+    justify-content: center; border-radius: 8px; background: rgba(255,255,255,0.12);
+    font-size: 13px; font-weight: 600; }
+  .lesson.active .num { background: #7ee8fa; color: #1e3c72; }
+  .info { flex: 1; }
+  .subject { font-size: 15px; font-weight: 500; }
+  .time { font-size: 12px; opacity: .7; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .status { font-size: 11px; padding: 3px 8px; border-radius: 20px; background: rgba(255,255,255,0.12); }
+  .lesson.active .status { background: #7ee8fa; color: #1e3c72; font-weight: 600; }
+  .break { display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 11px; opacity: .65; padding: 4px 0; }
+  .break::before, .break::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.18); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card" id="uploadCard">
+    <h1>📚 Расписание</h1>
+    <div class="row">
+      <input type="text" id="classInput" placeholder="Класс, например 9А">
+      <button id="manualBtn">✏️ Ввести вручную</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="file-btn" style="flex:1;text-align:center">📸 Распознать из фото<input type="file" id="fileInput" accept="image/*"></label>
+    </div>
+    <div class="hint" id="statusHint">Выбери способ: вручную (работает всегда, без интернета) или фото (нужен интернет в первый раз).</div>
+    <img id="preview" class="preview">
+    <div class="log" id="rawLog"></div>
+  </div>
+
+  <div class="card hidden" id="editorCard">
+    <h1>✏️ Проверь и поправь</h1>
+    <div id="editor"></div>
+    <div class="row" style="margin-top:14px">
+      <button id="saveBtn">💾 Сохранить</button>
+      <button id="cancelBtn" style="background:rgba(255,255,255,0.15);color:#fff">Отмена</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="widgetCard">
+    <div class="widget-header">
+      <h1 id="widgetTitle">Расписание</h1>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+    <div class="days" id="days"></div>
+    <div class="countdown-box">
+      <div class="countdown-label" id="cdLabel">До перемены</div>
+      <div class="countdown-time" id="cdTime">--:--</div>
+      <div class="countdown-sub" id="cdSub"></div>
+    </div>
+    <ul class="schedule" id="schedule"></ul>
+    <div class="row" style="margin-top:14px">
+      <button id="resetBtn" style="background:rgba(255,255,255,0.15);color:#fff">🔄 Новое расписание</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Подключаем Tesseract только при первом использовании фото
+let tesseractLoaded = false;
+function loadTesseract() {
+  return new Promise((resolve, reject) => {
+    if (tesseractLoaded || typeof Tesseract !== 'undefined') { tesseractLoaded = true; return resolve(); }
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = () => { tesseractLoaded = true; resolve(); };
+    s.onerror = () => reject(new Error('Не загрузился OCR'));
+    document.head.appendChild(s);
+  });
+}
+
+const DAY_NAMES = ['Пн','Вт','Ср','Чт','Пт','Сб'];
+const STORAGE_KEY = 'schedule_v1';
+let parsedData = null;
+let currentDay = (new Date().getDay() + 6) % 7;
+if (currentDay > 5) currentDay = 0;
+const $ = id => document.getElementById(id);
+const logEl = $('rawLog');
+const hint = $('statusHint');
+
+function showLog(t, err) { logEl.style.display='block'; logEl.textContent=t; logEl.className='log'+(err?' err':''); }
+
+$('manualBtn').onclick = () => {
+  parsedData = { class: $('classInput').value.trim(), days: { 0: [] } };
+  openEditor();
+};
+
+$('fileInput').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('preview').src = URL.createObjectURL(file);
+  $('preview').style.display = 'block';
+  hint.textContent = 'Загружаю OCR...';
+  logEl.style.display = 'none';
+  try {
+    await loadTesseract();
+    hint.textContent = 'Распознаю... (5–20 сек)';
+    const { data } = await Tesseract.recognize(file, 'rus+eng');
+    const text = (data.text || '').trim();
+    showLog('=== РАСПОЗНАННЫЙ ТЕКСТ ===\n' + (text || '(пусто)'));
+    if (!text) throw new Error('Текст не распознан');
+    parsedData = { class: $('classInput').value.trim(), days: parseSchedule(text) };
+    openEditor();
+  } catch (err) {
+    hint.textContent = '❌ ' + err.message + '. Попробуй ручной ввод.';
+    showLog('Ошибка: ' + err.message, true);
+  }
+};
+
+function parseSchedule(text) {
+  const lines = text.split('\n').map(l=>l.trim()).filter(Boolean);
+  const days = {}; let curDay = null, counter = 0;
+  const dayMap = {'понедельник':0,'пн':0,'вторник':1,'вт':1,'среда':2,'ср':2,'четверг':3,'чт':3,'пятница':4,'пт':4,'суббота':5,'сб':5};
+  const timeRe = /(\d{1,2}[:.]\d{2})\s*[-–—]\s*(\d{1,2}[:.]\d{2})/;
+  const numRe = /^(\d{1,2})[.)\s]/;
+  for (let line of lines) {
+    const low = line.toLowerCase(); let md = null;
+    for (const [w,i] of Object.entries(dayMap)) if (low.startsWith(w)) { md = i; break; }
+    if (md !== null) { curDay = md; if (!days[curDay]) days[curDay]=[]; counter=0;
+      line = line.slice(line.indexOf(' ')+1).trim(); if (!line) continue; }
+    if (curDay === null) continue;
+    const t = line.match(timeRe); if (!t) continue;
+    const nm = line.match(numRe); const n = nm ? +nm[1] : ++counter;
+    let subj = line.replace(timeRe,'').replace(numRe,'').replace(/[|.,;]/g,' ').replace(/\s+/g,' ').trim() || 'Предмет';
+    days[curDay].push({ n, subj, start: t[1].replace('.',':'), end: t[2].replace('.',':') });
+  }
+  if (Object.keys(days).length === 0) {
+    const fb = []; let c = 0;
+    for (const line of lines) {
+      const t = line.match(timeRe); if (!t) continue;
+      const nm = line.match(numRe); const n = nm ? +nm[1] : ++c;
+      let subj = line.replace(timeRe,'').replace(numRe,'').replace(/[|.,;]/g,' ').replace(/\s+/g,' ').trim() || 'Предмет';
+      fb.push({ n, subj, start: t[1].replace('.',':'), end: t[2].replace('.',':') });
+    }
+    days[0] = fb;
+  }
+  return days;
+}
+
+function openEditor() { $('uploadCard').classList.add('hidden'); $('editorCard').classList.remove('hidden'); renderEditor(); }
+
+function renderEditor() {
+  const ed = $('editor'); ed.innerHTML = '';
+  const days = parsedData.days; const keys = Object.keys(days).sort();
+  if (!keys.length) ed.innerHTML = '<div class="hint">Пусто. Нажми «+ день».</div>';
+  keys.forEach(dk => {
+    const di = +dk; const block = document.createElement('div'); block.className='day-block';
+    const title = document.createElement('div'); title.className='day-title'; title.textContent=DAY_NAMES[di]; block.appendChild(title);
+    const rows = document.createElement('div'); block.appendChild(rows);
+    days[dk].forEach((l,li) => rows.appendChild(makeRow(l,di,li)));
+    const add = document.createElement('button'); add.className='add-btn'; add.textContent='+ урок';
+    add.onclick = () => { days[dk].push({n:days[dk].length+1,subj:'',start:'08:30',end:'09:15'}); renderEditor(); };
+    block.appendChild(add); ed.appendChild(block);
+  });
+  const addDay = document.createElement('button'); addDay.className='add-btn'; addDay.textContent='+ день';
+  addDay.onclick = () => { for (let i=0;i<6;i++) if (!parsedData.days[i]) { parsedData.days[i]=[]; break; } renderEditor(); };
+  ed.appendChild(addDay);
+}
+
+function makeRow(l, di, li) {
+  const row = document.createElement('div'); row.className='lesson-row';
+  row.innerHTML = `<input type="number" min="1" value="${l.n}" data-f="n">
+    <input type="text" value="${l.subj}" placeholder="Предмет" data-f="subj">
+    <input type="text" value="${l.start}" placeholder="08:30" data-f="start">
+    <input type="text" value="${l.end}" placeholder="09:15" data-f="end">
+    <button class="del">✕</button>`;
+  row.querySelectorAll('input').forEach(inp => {
+    inp.oninput = () => { const f = inp.dataset.f; parsedData.days[di][li][f] = f==='n' ? +inp.value : inp.value; };
+  });
+  row.querySelector('.del').onclick = () => { parsedData.days[di].splice(li,1); renderEditor(); };
+  return row;
+}
+
+$('saveBtn').onclick = () => {
+  const days = parsedData.days;
+  for (const dk of Object.keys(days)) {
+    days[dk] = days[dk].filter(l => l.subj.trim() && l.start && l.end);
+    days[dk].sort((a,b) => toMin(a.start)-toMin(b.start));
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(parsedData));
+  showWidget();
+};
+$('cancelBtn').onclick = () => { $('editorCard').classList.add('hidden'); $('uploadCard').classList.remove('hidden'); parsedData=null; };
+
+function showWidget() {
+  $('editorCard').classList.add('hidden'); $('uploadCard').classList.add('hidden'); $('widgetCard').classList.remove('hidden');
+  $('widgetTitle').textContent = parsedData.class ? `📚 ${parsedData.class}` : '📚 Расписание';
+  renderDays(); renderSchedule(); update();
+  if (!window._t) window._t = setInterval(update, 1000);
+}
+$('resetBtn').onclick = () => {
+  $('widgetCard').classList.add('hidden'); $('uploadCard').classList.remove('hidden');
+  $('preview').style.display='none'; logEl.style.display='none'; hint.textContent='Выбери способ: вручную или фото.';
+};
+
+const toMin = t => { if (!t) return 0; const [h,m] = t.replace('.',':').split(':').map(Number); return (h||0)*60+(m||0); };
+function getLessons(day) { if (!parsedData) return []; return (parsedData.days[day]||[]).map(l=>({n:l.n,subj:l.subj,start:toMin(l.start),end:toMin(l.end),startStr:l.start,endStr:l.end})); }
+function renderDays() {
+  const el = $('days'); el.innerHTML='';
+  DAY_NAMES.forEach((n,i) => {
+    const d = document.createElement('div'); d.className='day'+(i===currentDay?' active':''); d.textContent=n;
+    d.onclick = () => { currentDay=i; renderDays(); renderSchedule(); update(); }; el.appendChild(d);
+  });
+}
+function renderSchedule() {
+  const lessons = getLessons(currentDay); const el = $('schedule'); el.innerHTML='';
+  if (!lessons.length) { el.innerHTML='<li class="hint" style="padding:10px">На этот день уроков нет</li>'; return; }
+  lessons.forEach((l,i) => {
+    const li = document.createElement('li'); li.className='lesson'; li.dataset.idx=i;
+    li.innerHTML = `<div class="num">${l.n}</div><div class="info"><div class="subject">${esc(l.subj)}</div><div class="time">${l.startStr} – ${l.endStr}</div></div><div class="status"></div>`;
+    el.appendChild(li);
+    if (i < lessons.length-1) { const br = document.createElement('li'); br.className='break'; br.textContent=`перемена ${lessons[i+1].start - l.end} мин`; el.appendChild(br); }
+  });
+}
+function esc(s) { return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function update() {
+  if (!parsedData) return;
+  const now = new Date(); const nm = now.getHours()*60+now.getMinutes()+now.getSeconds()/60;
+  $('clock').textContent = now.toLocaleTimeString('ru-RU',{hour12:false});
+  const lessons = getLessons(currentDay);
+  const L=$('cdLabel'), T=$('cdTime'), S=$('cdSub');
+  let cur=null, nxt=null, brk=false, be=null;
+  for (const l of lessons) { if (nm>=l.start && nm<l.end) { cur=l; break; } if (nm<l.start) { nxt=l; break; } }
+  if (!cur && nxt) { const i=lessons.indexOf(nxt); if (i>0 && nm>=lessons[i-1].end) { brk=true; be=nxt.start; } }
+  if (cur) { L.textContent=`До перемены (урок ${cur.n})`; T.textContent=fmt((cur.end-nm)*60); S.textContent=`Идёт: ${cur.subj}`; }
+  else if (brk) { L.textContent='До конца перемены'; T.textContent=fmt((be-nm)*60); const next=lessons.find(l=>l.start===be); S.textContent=next?`Далее: ${next.subj}`:''; }
+  else if (nxt) { L.textContent=`До урока ${nxt.n}`; T.textContent=fmt((nxt.start-nm)*60); S.textContent=nxt.subj; }
+  else if (!lessons.length) { L.textContent='Выходной'; T.textContent='🎉'; S.textContent=''; }
+  else { L.textContent='Уроки закончились'; T.textContent='🎉'; S.textContent='Отдыхай!'; }
+  document.querySelectorAll('.lesson').forEach(el => {
+    const l = lessons[+el.dataset.idx]; if (!l) return;
+    const st = el.querySelector('.status'); el.classList.remove('active','past');
+    if (nm >= l.end) { el.classList.add('past'); st.textContent='прошёл'; }
+    else if (nm >= l.start) { el.classList.add('active'); st.textContent='сейчас'; }
+    else { st.textContent='впереди'; }
+  });
+}
+function fmt(sec) { sec = Math.max(0, Math.floor(sec)); const m = Math.floor(sec/60), s = sec%60;
+  if (m>=60) { const h=Math.floor(m/60); return `${h}ч ${String(m%60).padStart(2,'0')}м`; }
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+
+// Загрузка сохранённого расписания
+(function init() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw) {
+    try { parsedData = JSON.parse(raw); showWidget(); } catch {}
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
